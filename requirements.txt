@@ -1,0 +1,8 @@
+streamlit>=1.38
+langgraph>=0.6
+langgraph-checkpoint-postgres>=2.0
+langchain-anthropic>=1.1.0
+psycopg[binary]>=3.2
+psycopg-pool>=3.2
+pydantic>=2.7
+requests>=2.32

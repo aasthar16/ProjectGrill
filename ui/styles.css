@@ -1,0 +1,44 @@
+/* # ui/styles.py */
+import streamlit as st
+
+def inject_custom_css()
+    st.markdown("""
+    <style>
+    .stApp {
+        max-width: 1000px;
+        margin: 0 auto;
+    }
+    .resume-bullet {
+        background-color: #f8f9fa;
+        padding: 1.5rem;
+        border-left: 6px solid #00C853;
+        border-radius: 4px;
+        font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, Courier, monospace;
+        font-size: 0.95rem;
+        margin-bottom: 2rem;
+        color: #1a1a1a;
+    }
+    .interviewer-msg {
+        background-color: #f1f3f4;
+        padding: 1.5rem;
+        border-radius: 8px 8px 8px 0px;
+        margin-bottom: 1.5rem;
+        border: 1px solid #e8eaed;
+    }
+    .user-msg {
+        background-color: #e3f2fd;
+        padding: 1.5rem;
+        border-radius: 8px 8px 0px 8px;
+        margin-bottom: 1.5rem;
+        border: 1px solid #bbdefb;
+    }
+    .evaluation-card {
+        background-color: #ffffff;
+        padding: 1.5rem;
+        border-radius: 8px;
+        border: 1px solid #e0e0e0;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        margin-bottom: 2rem;
+    }
+    </style>
+    """, unsafe_allow_html=True)
