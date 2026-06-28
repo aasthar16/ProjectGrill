@@ -23,8 +23,13 @@ class CodebaseAnalysis(BaseModel):
     )
 
 
-class ResumeBullet(BaseModel):
-    bullet: str = Field(description="One polished, metric-driven resume bullet, ready to paste into a resume.")
+class ResumeBullets(BaseModel):
+    """Schema for multiple resume bullets."""
+    bullets: list[str] = Field(
+        description="1-5 polished, metric-driven resume bullets. Each bullet should be a complete sentence.",
+        min_length=1,
+        max_length=6,
+    )
 
 
 def analyze_codebase(state: GraphState) -> dict:
@@ -67,53 +72,116 @@ def analyze_codebase(state: GraphState) -> dict:
         "strongest_decision": result.strongest_decision,
     }
 
-
 def generate_resume_bullet(state: GraphState) -> dict:
     if not state.strongest_decision or state.strongest_decision.startswith("N/A"):
-        return {"resume_bullet": None}
+        return {"resume_bullets": []}
 
-    llm = get_interviewer_llm(temperature=0.4)
-    structured_llm = structured(llm, ResumeBullet)
-    
     tech_str = ', '.join(state.tech_stack) if state.tech_stack else 'unspecified'
 
-    # If feedback exists, use a STRICT revision prompt.
-    if state.resume_feedback and state.resume_bullet:
+    # Determine how many bullets the user wants (default 1 for first generation)
+    num_bullets = 1
+    if state.resume_feedback:
+        # Parse user feedback for number requests like "give me 3" or "make it 2 bullets"
+        feedback_lower = state.resume_feedback.lower()
+        import re
+        number_match = re.search(r'(\d+)\s*(?:bullet|point|line)', feedback_lower)
+        if number_match:
+            num_bullets = int(number_match.group(1))
+            num_bullets = max(1, min(5, num_bullets))  # Clamp between 1-5
+
+    # If feedback exists, use revision prompt
+    if state.resume_feedback and state.resume_bullets:
+        llm = get_interviewer_llm(temperature=0.2)
+        structured_llm = structured(llm, ResumeBullets)
+        
+        # Build history context
+        history_context = ""
+        if state.resume_revision_history and len(state.resume_revision_history) > 1:
+            history_context = "Previous rejected versions:\n"
+            for i, (feedback, version) in enumerate(zip(
+                state.resume_revision_history[:-1],
+                state.resume_bullet_versions  # Already strings now
+            )):
+                history_context += f"Version {i+1}: \"{version}\"\nRejected because: \"{feedback}\"\n\n"
+            history_context += "Do NOT repeat these patterns.\n\n"
+        
         prompt = (
-            f"You previously drafted this resume bullet:\n\"{state.resume_bullet}\"\n\n"
-            f"The user REJECTED it with this specific instruction:\n\"{state.resume_feedback}\"\n\n"
-            f"Rewrite the bullet to STRICTLY satisfy their instruction. "
-            f"Do not ignore their feedback. Keep it a single, professional resume bullet."
+            f"Rewrite the resume bullets based on user feedback.\n\n"
+            f"{history_context}"
+            f"Previous bullets (rejected):\n" + 
+            "\n".join(f"- {b}" for b in state.resume_bullets) + "\n\n"
+            f"User feedback: \"{state.resume_feedback}\"\n\n"
+            f"Generate exactly {num_bullets} resume bullet(s). "
+            f"Each bullet must be a single continuous sentence starting with an action verb. "
+            f"Be specific about technologies and include quantified impact where supported.\n\n"
+            f"Technical context: {state.strongest_decision}\n"
+            f"Tech stack: {tech_str}"
         )
     else:
-        # First-time generation prompt
+        # First-time generation
+        llm = get_interviewer_llm(temperature=0.4)
+        structured_llm = structured(llm, ResumeBullets)
+        
         prompt = (
-            "Write ONE polished, metric-driven resume bullet point based on this technical "
-            "decision. Follow standard resume bullet conventions: start with a strong action verb, "
-            "be specific about the technique/technology used, and include a plausible quantified "
-            "impact where the code reasonably supports one. "
-            "Do not invent specific numbers that aren't supportable from context.\n\n"
+            f"Write {num_bullets} polished, metric-driven resume bullet point(s) based on this technical decision. "
+            f"Each bullet must be a single continuous sentence. "
+            f"Start each with a strong action verb, be specific about the technique/technology used, "
+            f"and include a plausible quantified impact where the code reasonably supports one. "
+            f"Do not invent specific numbers that aren't supportable from context.\n\n"
+            f"Generate exactly {num_bullets} bullet(s).\n\n"
             f"Technical decision: {state.strongest_decision}\n"
             f"Tech stack: {tech_str}"
         )
-        
-    result: ResumeBullet = structured_llm.invoke(prompt)
+    
+    # Try structured output, fallback to plain text
+    try:
+        result: ResumeBullets = structured_llm.invoke(prompt)
+        bullets = result.bullets
+    except Exception:
+        # Fallback: plain LLM call
+        fallback_llm = get_interviewer_llm(temperature=0.2)
+        response = fallback_llm.invoke(
+            prompt + "\n\nOutput each bullet on a new line, prefixed with '- '."
+        )
+        text = response.content if hasattr(response, "content") else str(response)
+        # Parse bullets from text
+        bullets = []
+        for line in text.strip().split("\n"):
+            line = line.strip()
+            if line.startswith(("- ", "* ", "• ", "1. ", "2. ", "3. ", "4. ", "5. ")):
+                line = line.split(". ", 1)[-1] if ". " in line else line.lstrip("- *•12345. ")
+                bullets.append(line.strip())
+        if not bullets:
+            bullets = [text.strip()]
 
-    return {"resume_bullet": result.bullet}
+    return {"resume_bullets": bullets[:5]}  # Max 5 bullets
+
+
 def await_resume_feedback(state: GraphState) -> dict:
     """
-    Interrupt to ask the user if they like the resume bullet or want changes.
+    Interrupt to ask the user if they like the resume bullets or want changes.
     """
+    # Format bullets for display
+    bullets_display = "\n".join(f"• {b}" for b in state.resume_bullets)
+    
     raw_resume = interrupt({
         "kind": "await_resume_feedback",
-        "bullet": state.resume_bullet,
+        "bullet": bullets_display,
+        "bullets": state.resume_bullets,
     })
 
     if raw_resume == "approved":
         return {"resume_approved": True, "resume_feedback": None}
     else:
-        return {"resume_approved": False, "resume_feedback": str(raw_resume)}
-
+        feedback_history = state.resume_revision_history + [str(raw_resume)]
+        bullet_versions = state.resume_bullet_versions + [state.resume_bullets]  # ✅ Fixed
+        
+        return {
+            "resume_approved": False,
+            "resume_feedback": str(raw_resume),
+            "resume_revision_history": feedback_history,
+            "resume_bullet_versions": bullet_versions,
+        }
 
 def resume_feedback_decision(state: GraphState) -> str:
     """Conditional edge: loops back to generate_resume_bullet or proceeds."""
@@ -125,3 +193,31 @@ def resume_feedback_decision(state: GraphState) -> str:
 def render_immediate_value(state: GraphState) -> dict:
     """No-op pass-through node."""
     return {}
+
+def await_resume_feedback(state: GraphState) -> dict:
+    """
+    Interrupt to ask the user if they like the resume bullets or want changes.
+    """
+    # Format bullets for display
+    bullets_display = "\n".join(f"• {b}" for b in state.resume_bullets)
+    
+    raw_resume = interrupt({
+        "kind": "await_resume_feedback",
+        "bullet": bullets_display,
+        "bullets": state.resume_bullets,
+    })
+
+    if raw_resume == "approved":
+        return {"resume_approved": True, "resume_feedback": None}
+    else:
+        feedback_history = state.resume_revision_history + [str(raw_resume)]
+        # FIX: Convert bullets list to a single string for version tracking
+        bullet_versions = state.resume_bullet_versions + [" | ".join(state.resume_bullets)]
+        
+        return {
+            "resume_approved": False,
+            "resume_feedback": str(raw_resume),
+            "resume_revision_history": feedback_history,
+            "resume_bullet_versions": bullet_versions,
+        }
+

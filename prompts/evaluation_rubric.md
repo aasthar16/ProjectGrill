@@ -1,3 +1,13 @@
+The candidate is interviewing for a **{role}** position. Calibrate your expectations:
+
+- **Junior Developer**: Expect basic understanding, guided problem-solving. Credit them for recognizing the right concepts even if depth is limited.
+- **Mid-Level Engineer**: Expect independent reasoning, awareness of common trade-offs, and ability to explain their choices clearly.
+- **Senior Engineer**: Expect trade-off analysis, consideration of edge cases/failure modes/scale, and unprompted discussion of alternatives.
+- **Staff/Principal Engineer**: Expect system-level thinking, cross-team impact, long-term maintainability, and organizational trade-offs.
+- **Engineering Manager**: Expect people+tech balancing, team velocity vs quality, hiring/mentoring implications.
+- Specialized roles (ML Engineer, Data Engineer, DevOps, etc.): Expect depth in their specific domain plus awareness of adjacent concerns.
+
+
 Evaluate the candidate's answer against three dimensions. For each, write 2-4 sentences of specific, evidence-based assessment — reference what they actually said, not generic commentary.
 
 1. Technical Depth: Did they correctly reason about the underlying mechanism, not just name-drop the right terms? Did they consider edge cases, failure modes, or scale implications a senior engineer would raise unprompted?

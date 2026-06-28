@@ -66,7 +66,7 @@ def evaluate_answer(state: GraphState) -> dict:
     structured_llm = structured(llm, AnswerEvaluation)
 
     prompt = (
-        f"{_EVALUATION_RUBRIC_PROMPT}\n\n"
+        f"{_EVALUATION_RUBRIC_PROMPT.format(role=state.role)}\n\n"
         f"---\n"
         f"Question asked: {current.question_text}\n"
         f"Loophole this question targets: {current.loophole_summary}\n"
@@ -149,19 +149,19 @@ def _build_next_signal_message(state: GraphState) -> str:
     Implements the brief's elastic n behavior as message copy rather than
     graph structure: once questions_asked >= n_questions, the interrupt's
     prompt changes from "ready for the next question?" to offering the
-    choice to wrap up or keep going. Both paths resume through the SAME
-    interrupt node — loop_decision below reads the resume value, not a
-    different node, to decide whether to continue.
+    choice to wrap up or keep going.
     """
     asked = state.questions_asked
     n = state.n_questions or asked
+    
     if asked < n:
-        return "Let me know when you're ready for the next question."
+        remaining = n - asked
+        return f"Question {asked} of {n} complete. Let me know when you're ready for question {asked + 1}."
+    
     return (
         f"That's all {n} questions I originally pitched. "
         f"Want me to generate more, or shall we wrap up here?"
     )
-
 
 def await_next_signal(state: GraphState) -> dict:
     """
@@ -197,13 +197,18 @@ def await_next_signal(state: GraphState) -> dict:
 
 def loop_decision(state: GraphState) -> str:
     """
-    Conditional edge function after await_next_signal. Reads
-    last_next_signal_response, which await_next_signal just normalized to
-    exactly "continue" or "end" regardless of what raw value the UI sent
-    back via Command(resume=...). This intentionally ignores n_questions
-    here — the brief's elastic-n behavior means "have we hit n" only
-    changes the INTERRUPT MESSAGE (see _build_next_signal_message above),
-    never the routing decision itself, which is always driven by what the
-    user actually chose.
+    Conditional edge function after await_next_signal.
+    
+    Enforces minimum question count: if questions_asked < n_questions,
+    always returns "continue" regardless of user input. This prevents
+    early termination even if the UI has a bug or the user manages to
+    send an "end" signal prematurely.
+    
+    After the minimum is met, respects the user's elastic choice.
     """
+    # Hard enforcement of minimum questions
+    if state.questions_asked < state.n_questions:
+        return "continue"
+    
+    # After minimum, user choice prevails for elastic behavior
     return state.last_next_signal_response or "end"

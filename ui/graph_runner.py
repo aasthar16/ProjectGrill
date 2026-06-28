@@ -158,3 +158,5 @@ def is_thread_complete(config: dict) -> bool:
     if snapshot is None:
         return False
     return not snapshot.interrupts and not snapshot.next
+
+

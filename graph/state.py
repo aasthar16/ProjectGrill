@@ -52,12 +52,13 @@ class GraphState(BaseModel):
     retrieval_relevance: Optional[Literal["weak", "strong"]] = None
     crag_retry_count: int = 0
     crag_broadened_query: Optional[str] = None
-
+    role: str = "Senior Engineer"
     # --- Step 1: analysis + immediate value ---
     tech_stack: list[str] = Field(default_factory=list)
     loopholes: list[Loophole] = Field(default_factory=list)
     strongest_decision: Optional[str] = None   # basis for the resume bullet
-    resume_bullet: Optional[str] = None
+    # resume_bullet: Optional[str] = None
+    resume_bullets: list[str] = Field(default_factory=list) 
 
     # --- Step 2: dynamic pitch ---
     n_questions: Optional[int] = None
@@ -65,7 +66,7 @@ class GraphState(BaseModel):
     pitch_confirmed: bool = False
     # NEW: Memory for pitch feedback
     pitch_feedback: Optional[str] = None
-
+    repo_name: str = "" 
 
     # --- Step 3: interview loop ---
     questions: list[QuestionRecord] = Field(default_factory=list)
@@ -80,8 +81,11 @@ class GraphState(BaseModel):
     last_next_signal_response: Optional[Literal["continue", "end"]] = None
     
     # NEW: Memory for resume feedback
+
     resume_feedback: Optional[str] = None
     resume_approved: bool = False
+    resume_revision_history: list[str] = Field(default_factory=list)  # NEW: track all feedback
+    resume_bullet_versions: list[str] = Field(default_factory=list)   # NEW: track all versions
 
     
     

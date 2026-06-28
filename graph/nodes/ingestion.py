@@ -26,6 +26,14 @@ _MAX_PRIORITY_FILES = 8
 _MAX_SOURCE_FILES = 12  # beyond priority files, sample this many source files
 
 
+def _extract_repo_name(url: str) -> str:
+    """Extract repo name from GitHub URL like 'owner/repo'"""
+    import re
+    match = re.search(r'github\.com/([^/]+/[^/]+?)(?:\.git)?$', url)
+    if match:
+        return match.group(1)
+    return url.split("/")[-1] or "Untitled Project"
+
 def _select_files_to_fetch(file_paths: list[str]) -> list[str]:
     """
     Picks a bounded, representative subset: known manifest/config files
@@ -79,7 +87,10 @@ def ingest_input(state: GraphState) -> dict:
 
     context = _format_context(snapshot.file_paths, files, snapshot.truncated)
 
+    repo_name = _extract_repo_name(state.repo_url)
+    
     return {
         "retrieved_context": context,
         "resume_text": normalize_resume_text(state.resume_text),
+        "repo_name": repo_name,  # NEW
     }

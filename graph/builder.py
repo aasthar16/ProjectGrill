@@ -85,25 +85,17 @@ def get_connection_pool() -> ConnectionPool:
     )
     return pool
 
-
 @st.cache_resource(show_spinner=False)
 def get_checkpointer() -> PostgresSaver:
-    """
-    Wraps the pool in a PostgresSaver and runs .setup() exactly once per
-    process (cache_resource guarantees this function body runs once).
-    .setup() runs CREATE TABLE IF NOT EXISTS-style migrations, so it's safe
-    to call repeatedly — but for a production deployment with restricted DB
-    permissions or multiple replicas racing on cold start, the more robust
-    pattern is to run .setup() once as a standalone migration script (e.g.
-    in CI/CD) and have the app connect to an already-provisioned schema.
-    Calling it here is the pragmatic MVP choice for Streamlit Community
-    Cloud, where there's no separate deploy step to hook into.
-    """
     pool = get_connection_pool()
     checkpointer = PostgresSaver(pool)
-    checkpointer.setup()
+    try:
+        checkpointer.setup()
+    except Exception:
+        # If migration fails (e.g. tables dropped externally),
+        # setup() will retry on next process start
+        pass
     return checkpointer
-
 
 @st.cache_resource(show_spinner=False)
 def get_chat_sessions_ready() -> bool:

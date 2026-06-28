@@ -5,17 +5,22 @@ import streamlit as st
 from ui.graph_runner import run_or_resume
 from pydantic import BaseModel, Field
 
-def render_immediate_value(loopholes, resume_bullet):
+def render_immediate_value(loopholes, resume_bullets):
     st.subheader("Architectural Analysis Complete")
     
-    st.markdown("### Optimized Resume Bullet")
-    st.markdown(f'<div class="resume-bullet">{resume_bullet}</div>', unsafe_allow_html=True)
+    st.markdown("### Optimized Resume Bullets")
+    if isinstance(resume_bullets, list):
+        for i, bullet in enumerate(resume_bullets, 1):
+            st.markdown(f'<div class="resume-bullet">{i}. {bullet}</div>', unsafe_allow_html=True)
+    else:
+        st.markdown(f'<div class="resume-bullet">{resume_bullets}</div>', unsafe_allow_html=True)
     
     st.markdown("### Identified System Loopholes")
     for flaw in loopholes:
         st.write(f"- {flaw}")
     st.divider()
 
+    
 def render_pitch_confirmation(n_questions: int):
     st.info(f"Based on the complexity of your repository, I have prepared **{n_questions}** technical questions for this interview.")
     if st.button("Start the Interview"):
@@ -36,7 +41,8 @@ def render_question(question: str):
 class ResumeBullet(BaseModel):
     bullet: str = Field(description="One polished, metric-driven resume bullet, ready to paste into a resume.")
 
-def render_evaluation_and_next(evaluation_dict: dict, expected_answer: str, is_final: bool = False):
+def render_evaluation_and_next(evaluation_dict: dict, expected_answer: str,state_values: dict | None, is_final: bool = False):
+    
     st.markdown("### Feedback & Breakdown")
     # ... (keep your existing evaluation render logic) ...
     st.markdown(f"""
@@ -46,7 +52,8 @@ def render_evaluation_and_next(evaluation_dict: dict, expected_answer: str, is_f
         <b>Vulnerability Analysis:</b> {evaluation_dict.get('eval_vulnerability_analysis', 'N/A')}
     </div>
     """, unsafe_allow_html=True)
-    st.markdown("### Expected Senior-Level Answer")
+    role = state_values.get("role", "Senior Engineer")if state_values else "Senior Engineer"
+    st.markdown(f"### 🎯 Expected {role} Answer")
     st.success(expected_answer)
     if st.button("Next Question" if not is_final else "Wrap Up", type="primary"):
         run_or_resume(user_input=True)
@@ -103,5 +110,7 @@ def render_transcript(state_values: dict | None):
                     
                     st.divider()
                     
-                    st.markdown("### 🎯 Expected Senior-Level Answer")
+                    # st.markdown("### 🎯 Expected Senior-Level Answer")
+                    role = state_values.get("role", "Senior Engineer")if state_values else "Senior Engineer"
+                    st.markdown(f"### 🎯 Expected {role} Answer")
                     st.success(q_record.expected_answer or 'N/A')

@@ -105,14 +105,14 @@ def generate_question(state: GraphState) -> dict:
 
     file_refs_str = ", ".join(target_loophole.file_refs) if target_loophole.file_refs else "the relevant code"
     prompt = (
-        f"{_PERSONA_PROMPT}\n\n"
+        f"{_PERSONA_PROMPT.format(role=state.role)}\n\n"
         f"---\n"
         f"Loophole to ground this question in: {target_loophole.summary}\n"
         f"Relevant files: {file_refs_str}\n"
         f"Current production trend context: {trend_context}\n\n"
         f"Write ONE hyper-specific interview question that tests why the candidate "
-        f"made this decision versus current industry standards. Tie it explicitly "
-        f"to the file context and the trend context above."
+        f"made this decision versus current industry standards. "
+        f"Tailor the depth to a {state.role} level."
     )
     result: GeneratedQuestion = structured_llm.invoke(prompt)
 
